@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - ระบบเช็คเวลาเรียน</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Sarabun', sans-serif; background-color: #f4f6f9; }</style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark px-4">
+    <span class="navbar-brand fw-bold">Admin Dashboard | ระบบเช็คเวลาเรียน</span>
+    <div class="d-flex gap-2">
+        <a href="{{ url_for('attendance') }}" class="btn btn-outline-light btn-sm">ไปหน้าเช็คเวลาเรียน</a>
+        <a href="{{ url_for('logout') }}" class="btn btn-danger btn-sm">ออกจากระบบ</a>
+    </div>
+</nav>
+
+<div class="container my-4">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ category }} alert-dismissible fade show">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <!-- การ์ดสรุปสถิติวันนี้ -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-primary text-white">
+                <div class="card-body">
+                    <div class="small">สมาชิกทั้งหมด</div>
+                    <h3 class="fw-bold mb-0">{{ students|length }} คน</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-success text-white">
+                <div class="card-body">
+                    <div class="small">มาเรียนวันนี้ ({{ today }})</div>
+                    <h3 class="fw-bold mb-0">{{ stats['มาเรียน'] }} คน</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-warning text-dark">
+                <div class="card-body">
+                    <div class="small">มาสาย / ลา วันนี้</div>
+                    <h3 class="fw-bold mb-0">{{ stats['สาย'] + stats['ลา'] }} คน</h3>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm bg-danger text-white">
+                <div class="card-body">
+                    <div class="small">ขาดเรียนวันนี้</div>
+                    <h3 class="fw-bold mb-0">{{ stats['ขาด'] }} คน</h3>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- กล่องอัปโหลดไฟล์ Excel -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-4">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div>
+                    <h5 class="fw-bold mb-1">เพิ่ม/อัปเดตรายชื่อสมาชิกจากไฟล์ Excel</h5>
+                    <p class="text-muted small mb-0">รองรับไฟล์ .xlsx หรือ .xls โดยมีหัวตาราง: <code>รหัสนักเรียน</code>, <code>ชื่อ-นามสกุล</code>, <code>ระดับชั้น</code>, <code>ห้อง</code></p>
+                </div>
+                <a href="{{ url_for('download_template') }}" class="btn btn-outline-success btn-sm">
+                    ดาวน์โหลดไฟล์ต้นแบบ (.xlsx)
+                </a>
+            </div>
+
+            <form method="POST" enctype="multipart/form-data" class="row g-2 align-items-center">
+                <div class="col-md-9">
+                    <input type="file" name="excel_file" class="form-control" accept=".xlsx, .xls" required>
+                </div>
+                <div class="col-md-3">
+                    <button type="submit" class="btn btn-primary w-100 fw-semibold">อัปโหลดไฟล์ Excel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ตารางรายชื่อสมาชิกทั้งหมด -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+            <h5 class="fw-bold mb-3">รายชื่อสมาชิกในระบบ ({{ students|length }} คน)</h5>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>รหัสนักเรียน</th>
+                            <th>ชื่อ-นามสกุล</th>
+                            <th>ระดับชั้น</th>
+                            <th>ห้อง</th>
+                            <th class="text-end">จัดการ</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in students %}
+                        <tr>
+                            <td class="fw-semibold">{{ s.student_code }}</td>
+                            <td>{{ s.full_name }}</td>
+                            <td>{{ s.grade_level }}</td>
+                            <td>{{ s.classroom }}</td>
+                            <td class="text-end">
+                                <form method="POST" action="{{ url_for('delete_student', student_id=s.id) }}" onsubmit="return confirm('ยืนยันการลบรายชื่อ {{ s.full_name }} ?');">
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">ลบ</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">ยังไม่มีรายชื่อสมาชิก กรุณาอัปโหลดไฟล์ Excel ด้านบน</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
